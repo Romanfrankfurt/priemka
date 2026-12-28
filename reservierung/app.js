@@ -6,6 +6,9 @@
 const STEPS = ['Автомобиль', 'Покупатель', 'Условия', 'Документ'];
 const LANGS = [['DE', 'Deutsch'], ['EN', 'English'], ['RU', 'Русский']];
 const PAYERS = [['SELLER', 'Продавец (Lemax)'], ['BUYER', 'Покупатель'], ['AGREED', 'По договорённости']];
+const DEPBACK = [['no', 'Не возвращается'], ['yes', 'Возвращается']];
+const depRuleText = () => { const t = T[R.lang] || T.DE; return R.depBack ? t.depBack : t.depKeep; };
+const depLineText = () => { const t = T[R.lang] || T.DE; return R.depBack ? t.depLineBack : t.depLine; };
 const PAYER_TEXT = {
   DE: { SELLER: 'Verkäufer (Lemax)', BUYER: 'Käufer', AGREED: 'nach Vereinbarung' },
   EN: { SELLER: 'Seller (Lemax)', BUYER: 'Buyer', AGREED: 'as agreed' },
@@ -18,7 +21,7 @@ const R = {
   step: 0, size: 175, emp: '', vin: '', plate: '', card: null, carName: '',
   buyer: '', phone: '', address: '', lang: 'DE',
   price: '', deposit: '', until: '', terms: '', work: '', payer: '', note: '',
-  nr: '', nrAuto: true, version: '01'
+  nr: '', nrAuto: true, version: '01', depBack: false
 };
 let panel = '', err = '', cards = null, cardsLoading = null, cardsErr = null, pickerQ = '';
 let dictText = '', dictErr = '', rec = null;
@@ -240,6 +243,8 @@ const renderStep = () => {
       field('Цена, EUR', textInput(R.price, 'например 12500', (v) => { R.price = v.replace(/[^\d]/g, ''); renderBalance(); })),
       field('Аванс, EUR', textInput(R.deposit, 'обычно 500', (v) => { R.deposit = v.replace(/[^\d]/g, ''); renderBalance(); }))));
     n.push(h('div', { class: 'pi-panel2' }, h('div', { class: 'pi-label' }, 'Остаток к оплате'), h('div', { class: 'pi-sum' }, h('b', { id: 'bal' }, eur(balance())))));
+    n.push(h('div', { class: 'pi-group' }, h('div', { class: 'pi-label' }, 'Аванс, если клиент откажется'), h('div', { class: 'pi-chips', id: 'depChips' })));
+    n.push(h('p', { class: 'pi-hint' }, 'По умолчанию не возвращается. «Возвращается» — когда так договорились: эта строка попадёт в документ клиенту.'));
     n.push(field('Резерв действует до', textInput(R.until, 'например 15.01.2027 или 14 дней', (v) => { R.until = v; })));
     const work = h('textarea', { rows: 3, placeholder: 'Например: TÜV neu, Winterreifen, Zulassung — что именно делает Lemax' });
     work.value = R.work;
@@ -266,6 +271,7 @@ const renderStep = () => {
         h('dt', {}, 'Автомобиль'), h('dd', {}, (R.card ? R.card.name : R.carName) || 'не выбран'),
         h('dt', {}, 'Покупатель'), h('dd', {}, [R.buyer, R.phone].filter(Boolean).join(' · ') || 'не указан'),
         h('dt', {}, 'Цена и аванс'), h('dd', {}, eur(R.price) + ' · аванс ' + eur(R.deposit) + ' · остаток ' + eur(balance())),
+        h('dt', {}, 'Аванс при отказе'), h('dd', {}, depRuleText()),
         h('dt', {}, 'Резерв до'), h('dd', {}, R.until || 'не указано'),
         h('dt', {}, 'Работы и оплата'), h('dd', {}, [R.work, R.payer ? ((PAYER_TEXT[R.lang] || PAYER_TEXT.DE)[R.payer] || R.payer) : ''].filter(Boolean).join(' · ') || 'не указано'))));
     const miss = missing();
@@ -278,6 +284,7 @@ const renderStep = () => {
   box.replaceChildren(...n.filter(Boolean));
   if (R.step === 1) chips($('#langChips'), LANGS, (x) => x[0], (x) => x[1], () => R.lang, (v) => { R.lang = v || 'DE'; save(); renderStep(); });
   if (R.step === 2) chips($('#payerChips'), PAYERS, (x) => x[0], (x) => x[1], () => R.payer, (v) => { R.payer = v; save(); renderStep(); });
+  if (R.step === 2) chips($('#depChips'), DEPBACK, (x) => x[0], (x) => x[1], () => (R.depBack ? 'yes' : 'no'), (v) => { R.depBack = v === 'yes'; save(); renderStep(); });
 };
 const renderBalance = () => { const el = $('#bal'); if (el) el.textContent = eur(balance()); };
 
@@ -470,6 +477,8 @@ const T = {
     work: 'Vereinbarte Arbeiten', payer: 'Kostenübernahme', terms: 'Weitere Vereinbarungen',
     note: 'Interne Notiz', emp: 'Mitarbeiter', date: 'Datum', nr: 'Reservierung Nr.', ver: 'Version',
     depLine: 'Die Anzahlung wird mit dem Kaufpreis verrechnet. Bei Nichtabnahme des Fahrzeugs bleibt die Anzahlung bei Lemax e.K.',
+    depLineBack: 'Die Anzahlung wird mit dem Kaufpreis verrechnet. Bei Nichtabnahme des Fahrzeugs wird die Anzahlung vollständig an den Käufer zurückgezahlt.',
+    depRule: 'Anzahlung bei Nichtabnahme', depKeep: 'bleibt bei Lemax e.K.', depBack: 'wird zurückgezahlt',
     sign: 'Mit der Unterschrift bestätigt der Käufer die oben festgehaltenen Vereinbarungen.',
     seller: 'Lemax e.K.', cust: 'Käufer', only: 'Nur für den internen Gebrauch'
   },
@@ -481,6 +490,8 @@ const T = {
     work: 'Agreed work', payer: 'Costs borne by', terms: 'Further agreements',
     note: 'Internal note', emp: 'Employee', date: 'Date', nr: 'Reservation no.', ver: 'Version',
     depLine: 'The deposit is offset against the purchase price. If the vehicle is not taken, the deposit remains with Lemax e.K.',
+    depLineBack: 'The deposit is offset against the purchase price. If the vehicle is not taken, the deposit is refunded in full to the buyer.',
+    depRule: 'Deposit if not taken', depKeep: 'remains with Lemax e.K.', depBack: 'is refunded',
     sign: 'By signing, the buyer confirms the agreements recorded above.',
     seller: 'Lemax e.K.', cust: 'Buyer', only: 'For internal use only'
   },
@@ -492,6 +503,8 @@ const T = {
     work: 'Согласованные работы', payer: 'Кто оплачивает', terms: 'Прочие договорённости',
     note: 'Внутренняя заметка', emp: 'Сотрудник', date: 'Дата', nr: 'Номер резервации', ver: 'Версия',
     depLine: 'Аванс засчитывается в цену. При отказе от автомобиля аванс остаётся у Lemax e.K.',
+    depLineBack: 'Аванс засчитывается в цену. При отказе от автомобиля аванс полностью возвращается покупателю.',
+    depRule: 'Аванс при отказе', depKeep: 'остаётся у Lemax e.K.', depBack: 'возвращается',
     sign: 'Подписью покупатель подтверждает зафиксированные выше договорённости.',
     seller: 'Lemax e.K.', cust: 'Покупатель', only: 'Только для внутреннего пользования'
   }
@@ -521,8 +534,9 @@ const docBlocks = (kind) => {
       row(t.buyer, R.buyer), row(t.phone, R.phone), row(t.addr, R.address))));
   B.push(h('div', { class: 'rb' },
     h('table', {},
-      row(t.price, eur(R.price)), row(t.dep, eur(R.deposit)), row(t.rest, eur(balance())), row(t.until, R.until)),
-    h('div', { style: 'margin-top:8px;font-size:12px;color:#3A4754' }, t.depLine)));
+      row(t.price, eur(R.price)), row(t.dep, eur(R.deposit)), row(t.rest, eur(balance())),
+      row(t.depRule, depRuleText()), row(t.until, R.until)),
+    h('div', { style: 'margin-top:8px;font-size:12px;color:#3A4754' }, depLineText())));
   if ((R.work || '').trim() || R.payer) {
     B.push(h('div', { class: 'rb' }, h('h4', {}, t.work),
       (R.work || '').trim() ? h('div', { style: 'white-space:pre-wrap' }, R.work.trim()) : null,
@@ -638,7 +652,7 @@ const init = () => {
   applySize(); renderHeader(); renderBar(); renderStep(); renderPanel();
   $('#stamp').textContent = today();
   $('#btnNew').addEventListener('click', () => {
-    Object.assign(R, { step: 0, emp: '', vin: '', plate: '', card: null, carName: '', buyer: '', phone: '', address: '', lang: 'DE', price: '', deposit: '', until: '', terms: '', work: '', payer: '', note: '', nr: '', nrAuto: true, version: '01' });
+    Object.assign(R, { step: 0, emp: '', vin: '', plate: '', card: null, carName: '', buyer: '', phone: '', address: '', lang: 'DE', price: '', deposit: '', until: '', terms: '', work: '', payer: '', note: '', nr: '', nrAuto: true, version: '01', depBack: false });
     store.del(K_DRAFT); renderHeader(); renderBar(); renderStep(); renderPanel(); scrollTop();
   });
   $('#btnNext').addEventListener('click', () => go(R.step + 1));
