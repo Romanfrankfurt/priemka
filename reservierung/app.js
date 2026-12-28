@@ -8,8 +8,10 @@ const LANGS = [['DE', 'Deutsch'], ['EN', 'English'], ['RU', 'Русский']];
 const PAYERS = [['SELLER', 'Продавец (Lemax)'], ['BUYER', 'Покупатель'], ['AGREED', 'По договорённости']];
 const DEPBACK = [['keep', 'Не возвращается'], ['part', 'Частично'], ['back', 'Возвращается']];
 const pctOf = () => Math.max(0, Math.min(100, Number(String(R.depPct || '').replace(/[^\d]/g, '')) || 0));
-const retained = () => Math.round(num(R.price) * pctOf() / 100);
+const wantRetained = () => Math.round(num(R.price) * pctOf() / 100);
+const retained = () => Math.min(num(R.deposit), wantRetained());
 const refund = () => Math.max(0, num(R.deposit) - retained());
+const depTooBig = () => R.depMode === 'part' && wantRetained() > num(R.deposit);
 const depRuleText = () => {
   const t = T[R.lang] || T.DE;
   if (R.depMode === 'back') return t.depBack;
@@ -261,6 +263,7 @@ const renderStep = () => {
       n.push(h('div', { class: 'pi-row2' },
         field('Удержать, % от цены', textInput(String(R.depPct ?? ''), '10-15', (v) => { R.depPct = v.replace(/[^\d]/g, ''); save(); renderStep(); })),
         h('div', { class: 'pi-panel2' }, h('div', { class: 'pi-label' }, 'Удержим / вернём'), h('div', { class: 'pi-sum' }, h('b', {}, eur(retained()) + ' / ' + eur(refund()))))));
+      if (depTooBig()) n.push(h('p', { class: 'pi-err' }, 'Удержание (' + eur(wantRetained()) + ') больше аванса (' + eur(num(R.deposit)) + '). В документ пойдёт весь аванс: проверьте сумму аванса или процент.'));
     }
     n.push(h('p', { class: 'pi-hint' }, 'По умолчанию не возвращается. «Частично» — удерживаем процент от цены, остаток аванса возвращаем. Эта строка попадёт в документ клиенту.'));
     n.push(field('Резерв действует до', textInput(R.until, 'например 15.01.2027 или 14 дней', (v) => { R.until = v; })));
