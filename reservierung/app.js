@@ -36,7 +36,7 @@ const R = {
   step: 0, size: 175, emp: '', vin: '', plate: '', card: null, carName: '',
   buyer: '', phone: '', address: '', lang: 'DE',
   price: '', deposit: '', until: '', terms: '', work: '', payer: '', note: '',
-  nr: '', nrAuto: true, version: '01', depMode: 'keep', depPct: 15
+  nr: '', nrAuto: true, version: '01', depMode: 'keep', depPct: 10
 };
 let panel = '', err = '', cards = null, cardsLoading = null, cardsErr = null, pickerQ = '';
 let dictText = '', dictErr = '', rec = null;
@@ -261,7 +261,7 @@ const renderStep = () => {
     n.push(h('div', { class: 'pi-group' }, h('div', { class: 'pi-label' }, 'Аванс, если клиент откажется'), h('div', { class: 'pi-chips', id: 'depChips' })));
     if (R.depMode === 'part') {
       n.push(h('div', { class: 'pi-row2' },
-        field('Удержать, % от цены', textInput(String(R.depPct ?? ''), '10-15', (v) => { R.depPct = v.replace(/[^\d]/g, ''); save(); renderStep(); })),
+        field('Удержать, % от цены', textInput(String(R.depPct ?? ''), '10', (v) => { R.depPct = v.replace(/[^\d]/g, ''); save(); renderStep(); })),
         h('div', { class: 'pi-panel2' }, h('div', { class: 'pi-label' }, 'Удержим / вернём'), h('div', { class: 'pi-sum' }, h('b', {}, eur(retained()) + ' / ' + eur(refund()))))));
       if (depTooBig()) n.push(h('p', { class: 'pi-err' }, 'Удержание (' + eur(wantRetained()) + ') больше аванса (' + eur(num(R.deposit)) + '). В документ пойдёт весь аванс: проверьте сумму аванса или процент.'));
     }
@@ -500,7 +500,7 @@ const T = {
     depLine: 'Die Anzahlung wird mit dem Kaufpreis verrechnet. Bei Nichtabnahme des Fahrzeugs bleibt die Anzahlung bei Lemax e.K.',
     depLineBack: 'Die Anzahlung wird mit dem Kaufpreis verrechnet. Bei Nichtabnahme des Fahrzeugs wird die Anzahlung vollständig an den Käufer zurückgezahlt.',
     depRule: 'Anzahlung bei Nichtabnahme', depKeep: 'bleibt bei Lemax e.K.', depBack: 'wird zurückgezahlt', depRestBack: 'Rest wird zurückgezahlt',
-    depLinePart: 'Die Anzahlung wird mit dem Kaufpreis verrechnet. Bei Nichtabnahme des Fahrzeugs werden {pct} % des Kaufpreises ({sum}) einbehalten; der Rest der Anzahlung wird an den Käufer zurückgezahlt.',
+    depLinePart: 'Die Anzahlung wird mit dem Kaufpreis verrechnet. Bei Nichtabnahme des Fahrzeugs werden {pct} % des Kaufpreises ({sum}) einbehalten; der Rest der Anzahlung wird an den Käufer zurückgezahlt. Der Käufer kann nachweisen, dass kein oder ein wesentlich geringerer Schaden entstanden ist.',
     sign: 'Mit der Unterschrift bestätigt der Käufer die oben festgehaltenen Vereinbarungen.',
     seller: 'Lemax e.K.', cust: 'Käufer', only: 'Nur für den internen Gebrauch'
   },
@@ -514,7 +514,7 @@ const T = {
     depLine: 'The deposit is offset against the purchase price. If the vehicle is not taken, the deposit remains with Lemax e.K.',
     depLineBack: 'The deposit is offset against the purchase price. If the vehicle is not taken, the deposit is refunded in full to the buyer.',
     depRule: 'Deposit if not taken', depKeep: 'remains with Lemax e.K.', depBack: 'is refunded', depRestBack: 'rest is refunded',
-    depLinePart: 'The deposit is offset against the purchase price. If the vehicle is not taken, {pct} % of the purchase price ({sum}) is retained; the rest of the deposit is refunded to the buyer.',
+    depLinePart: 'The deposit is offset against the purchase price. If the vehicle is not taken, {pct} % of the purchase price ({sum}) is retained; the rest of the deposit is refunded to the buyer. The buyer may prove that no damage, or substantially less damage, was caused.',
     sign: 'By signing, the buyer confirms the agreements recorded above.',
     seller: 'Lemax e.K.', cust: 'Buyer', only: 'For internal use only'
   },
@@ -528,7 +528,7 @@ const T = {
     depLine: 'Аванс засчитывается в цену. При отказе от автомобиля аванс остаётся у Lemax e.K.',
     depLineBack: 'Аванс засчитывается в цену. При отказе от автомобиля аванс полностью возвращается покупателю.',
     depRule: 'Аванс при отказе', depKeep: 'остаётся у Lemax e.K.', depBack: 'возвращается', depRestBack: 'остаток возвращается',
-    depLinePart: 'Аванс засчитывается в цену. При отказе от автомобиля удерживается {pct} % цены ({sum}); остаток аванса возвращается покупателю.',
+    depLinePart: 'Аванс засчитывается в цену. При отказе от автомобиля удерживается {pct} % цены ({sum}); остаток аванса возвращается покупателю. Покупатель вправе доказать, что ущерба нет или он существенно меньше.',
     sign: 'Подписью покупатель подтверждает зафиксированные выше договорённости.',
     seller: 'Lemax e.K.', cust: 'Покупатель', only: 'Только для внутреннего пользования'
   }
@@ -676,7 +676,7 @@ const init = () => {
   applySize(); renderHeader(); renderBar(); renderStep(); renderPanel();
   $('#stamp').textContent = today();
   $('#btnNew').addEventListener('click', () => {
-    Object.assign(R, { step: 0, emp: '', vin: '', plate: '', card: null, carName: '', buyer: '', phone: '', address: '', lang: 'DE', price: '', deposit: '', until: '', terms: '', work: '', payer: '', note: '', nr: '', nrAuto: true, version: '01', depMode: 'keep', depPct: 15 });
+    Object.assign(R, { step: 0, emp: '', vin: '', plate: '', card: null, carName: '', buyer: '', phone: '', address: '', lang: 'DE', price: '', deposit: '', until: '', terms: '', work: '', payer: '', note: '', nr: '', nrAuto: true, version: '01', depMode: 'keep', depPct: 10 });
     store.del(K_DRAFT); renderHeader(); renderBar(); renderStep(); renderPanel(); scrollTop();
   });
   $('#btnNext').addEventListener('click', () => go(R.step + 1));
