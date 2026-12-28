@@ -293,7 +293,9 @@ const renderPanel = () => {
       h('h3', {}, 'Надиктовать'),
       h('p', { class: 'pi-hint' }, 'Говорите обычными словами. Заполнится то, что разобралось, остальное допишете руками.'),
       field('Что сказали', ta),
-      dictErr ? h('p', { class: 'pi-err', role: 'alert' }, dictErr) : null,
+      dictErr ? h('p', { class: 'pi-err', role: 'alert', style: 'white-space:pre-line' }, dictErr) : null,
+      dictErr === MIC_HELP ? copyLinkBtn() : null,
+      mic ? null : h('p', { class: 'pi-hint' }, 'В этом браузере нет кнопки «Говорить». Диктуйте микрофоном на клавиатуре телефона.'),
       h('div', { class: 'pi-acts2' },
         mic,
         h('button', { type: 'button', class: 'pi-primary', onclick: applyDict }, 'Разобрать и заполнить')),
@@ -318,6 +320,30 @@ const renderPanel = () => {
 };
 
 /* ---------- Диктовка ---------- */
+const MIC_HELP = [
+  'Микрофон закрыт. Так бывает, если страница открыта внутри WhatsApp или другого приложения.',
+  '',
+  '1. Нажмите «Поделиться» сверху и выберите «Открыть в Safari».',
+  '2. В Safari нажмите «Говорить» и в запросе выберите «Разрешить».',
+  '',
+  'Если и в Safari не пускает: Настройки → Safari → Микрофон → «Разрешить».',
+  '',
+  'Или без микрофона: нажмите в поле текста микрофон на клавиатуре телефона, текст появится там.'
+].join('\n');
+const copyLinkBtn = () => {
+  const b = h('button', { type: 'button' }, 'Скопировать ссылку');
+  b.addEventListener('click', async () => {
+    const url = location.href;
+    try { await navigator.clipboard.writeText(url); b.textContent = 'Ссылка скопирована'; return; } catch {}
+    try {
+      const t = document.createElement('textarea');
+      t.value = url; t.style.position = 'fixed'; t.style.opacity = '0';
+      document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove();
+      b.textContent = 'Ссылка скопирована';
+    } catch { b.textContent = 'Скопируйте адрес: ' + url; }
+  });
+  return b;
+};
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const micBtn = (ta) => {
   if (!SR) return null;
@@ -338,14 +364,13 @@ const micBtn = (ta) => {
       };
       rec.onend = () => { rec = null; b.textContent = 'Говорить'; };
       rec.onerror = (e) => {
-        const m = e.error === 'not-allowed' || e.error === 'service-not-allowed'
-          ? 'Нет доступа к микрофону. Разрешите его в настройках браузера.'
-          : 'Не удалось распознать речь. Можно надиктовать клавиатурой телефона.';
-        dictErr = m; renderPanel();
+        const blocked = e.error === 'not-allowed' || e.error === 'service-not-allowed' || e.error === 'audio-capture';
+        dictErr = blocked ? MIC_HELP : 'Не удалось распознать речь. Можно надиктовать микрофоном на клавиатуре телефона.';
+        renderPanel();
       };
       b.textContent = 'Стоп';
       rec.start();
-    } catch { rec = null; dictErr = 'Диктовка недоступна, используйте микрофон на клавиатуре телефона.'; renderPanel(); }
+    } catch { rec = null; dictErr = MIC_HELP; renderPanel(); }
   });
   return b;
 };
