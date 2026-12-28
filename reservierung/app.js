@@ -36,7 +36,7 @@ const R = {
   step: 0, size: 175, emp: '', vin: '', plate: '', card: null, carName: '',
   buyer: '', phone: '', address: '', lang: 'DE',
   price: '', deposit: '', until: '', terms: '', work: '', payer: '', note: '',
-  nr: '', nrAuto: true, version: '01', depMode: 'keep', depPct: 10
+  nr: '', nrAuto: true, version: '01', depMode: 'keep', depPct: 10, dlPath: '/ТЕСТ РЕЗЕРВ'
 };
 let panel = '', err = '', cards = null, cardsLoading = null, cardsErr = null, pickerQ = '';
 let dictText = '', dictErr = '', rec = null;
@@ -300,7 +300,10 @@ const renderStep = () => {
     n.push(h('div', { class: 'pi-acts2' },
       h('button', { type: 'button', class: 'pi-primary', disabled: miss.length > 0, onclick: (e) => makeDoc(e.currentTarget, 'KUNDE') }, 'PDF для клиента'),
       h('button', { type: 'button', disabled: miss.length > 0, onclick: (e) => makeDoc(e.currentTarget, 'INTERN') }, 'PDF INTERN')));
-    n.push(h('p', { class: 'pi-hint' }, 'Пробная версия: PDF собирается на телефоне и никуда не отправляется. В Trello и Dropbox ничего не пишется, клиенту ничего не уходит.'));
+    n.push(field('Папка в Dropbox', textInput(R.dlPath, '/ТЕСТ РЕЗЕРВ', (v) => { R.dlPath = v; save(); }), 'Для настоящей машины замените на её папку.'));
+    n.push(h('div', { class: 'pi-acts2' },
+      h('button', { type: 'button', class: 'pi-primary', disabled: miss.length > 0 || !R.card, onclick: (e) => saveCloud(e.currentTarget) }, 'В Dropbox и в Trello')));
+    n.push(h('p', { class: 'pi-hint' }, R.card ? 'Кладёт PDF клиента в папку и отмечает карточку в Trello. Пробная версия: остальное никуда не уходит.' : 'Чтобы сохранить в Trello, выберите карточку из списка на первом шаге.'));
   }
   box.replaceChildren(...n.filter(Boolean));
   if (R.step === 1) chips($('#langChips'), LANGS, (x) => x[0], (x) => x[1], () => R.lang, (v) => { R.lang = v || 'DE'; save(); renderStep(); });
@@ -623,6 +626,27 @@ const fileName = (kind) => {
   const base = (R.nr || 'R').replace(/[^\w-]/g, '') + '_v' + (R.version || '01');
   return base + (kind === 'INTERN' ? '_INTERN' : '_KUNDE-' + (R.lang || 'DE')) + '.pdf';
 };
+const saveCloud = async (btn) => {
+  const m = missing();
+  if (m.length) { status('Заполните: ' + m.join(', '), 6000); return; }
+  if (!R.card || !R.card.id) { status('Выберите карточку из списка на первом шаге', 6000); return; }
+  const old = btn.textContent;
+  btn.disabled = true; btn.textContent = 'Сохраняю…';
+  try {
+    const blob = await buildPdf('KUNDE');
+    const name = fileName('KUNDE');
+    const fd = new FormData();
+    fd.append('cardId', R.card.id);
+    fd.append('name', name);
+    fd.append('path', (R.dlPath || '').trim());
+    fd.append('comment', 'Резервация ' + (R.nr || '') + ' от ' + today() + ': ' + eur(R.price) + ', аванс ' + eur(R.deposit) + ' (' + (R.depMode === 'back' ? 'возвращается' : R.depMode === 'part' ? pctOf() + ' % удерживается' : 'не возвращается') + '). PDF: ' + name);
+    fd.append('file', blob, name);
+    const data = await call('/api/reservierung', { method: 'POST', body: fd });
+    status('Готово: ' + (data.dropbox ? 'PDF в Dropbox, ' : '') + 'карточка отмечена', 9000);
+  } catch (e) {
+    status(msgOf(e), 7000);
+  } finally { btn.disabled = false; btn.textContent = old; }
+};
 const makeDoc = async (btn, kind) => {
   const m = missing();
   if (m.length) { status('Заполните: ' + m.join(', '), 6000); return; }
@@ -676,7 +700,7 @@ const init = () => {
   applySize(); renderHeader(); renderBar(); renderStep(); renderPanel();
   $('#stamp').textContent = today();
   $('#btnNew').addEventListener('click', () => {
-    Object.assign(R, { step: 0, emp: '', vin: '', plate: '', card: null, carName: '', buyer: '', phone: '', address: '', lang: 'DE', price: '', deposit: '', until: '', terms: '', work: '', payer: '', note: '', nr: '', nrAuto: true, version: '01', depMode: 'keep', depPct: 10 });
+    Object.assign(R, { step: 0, emp: '', vin: '', plate: '', card: null, carName: '', buyer: '', phone: '', address: '', lang: 'DE', price: '', deposit: '', until: '', terms: '', work: '', payer: '', note: '', nr: '', nrAuto: true, version: '01', depMode: 'keep', depPct: 10, dlPath: '/ТЕСТ РЕЗЕРВ' });
     store.del(K_DRAFT); renderHeader(); renderBar(); renderStep(); renderPanel(); scrollTop();
   });
   $('#btnNext').addEventListener('click', () => go(R.step + 1));
