@@ -15,13 +15,13 @@ const depTooBig = () => R.depMode === 'part' && wantRetained() > num(R.deposit);
 const depRuleText = () => {
   const t = T[R.lang] || T.DE;
   if (R.depMode === 'back') return t.depBack;
-  if (R.depMode === 'part') return pctOf() + ' % = ' + eur(retained()) + ' · ' + t.depRestBack;
+  if (R.depMode === 'part') return depTooBig() ? t.depKeep : pctOf() + ' % = ' + eur(retained()) + ' · ' + t.depRestBack;
   return t.depKeep;
 };
 const depLineText = () => {
   const t = T[R.lang] || T.DE;
   if (R.depMode === 'back') return t.depLineBack;
-  if (R.depMode === 'part') return t.depLinePart.split('{pct}').join(String(pctOf())).split('{sum}').join(eur(retained()));
+  if (R.depMode === 'part') return depTooBig() ? t.depLine : t.depLinePart.split('{pct}').join(String(pctOf())).split('{sum}').join(eur(retained()));
   return t.depLine;
 };
 const PAYER_TEXT = {
