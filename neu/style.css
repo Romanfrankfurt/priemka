@@ -133,3 +133,5 @@ body{background:#EDF0F3}
 .pi-app button.pi-cand{display:grid;gap:.1em;text-align:left}
 .pi-app button.pi-rm{display:grid;place-items:center}
 .pi-app button.pi-linkbtn{display:inline-block;width:auto}
+.pi-must{border-color:#d9453b;border-left-width:.4em}
+.pi-must h3{color:#8d1f14}

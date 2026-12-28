@@ -53,7 +53,7 @@ const K_SIZE = 'priemka2-size', K_DRAFT = 'priemka2-draft-v1', K_PASS = 'priemka
 /* ---------- Состояние ---------- */
 const S = {
   step: 0, size: 175, emp: '', vin: '', plate: '', card: null,
-  mileage: '', keys: '', season: '', wear: '', checks: {}, td: '', tdNote: '', note: '',
+  mileage: '', paint: '', paintNote: '', keys: '', season: '', wear: '', checks: {}, td: '', tdNote: '', note: '',
   damages: [], said: [], tdChecks: {}, lang: 'ru-RU', sent: false
 };
 let vinPhoto = null, platePhoto = null;   // {blob, url}
@@ -175,7 +175,7 @@ const renderHeader = () => {
 const applySize = () => { $('#app').style.fontSize = (S.size / 100) + 'rem'; };
 const renderBar = () => {
   $('#sumCar').textContent = S.card ? S.card.name : 'Авто не выбрано';
-  $('#sumDmg').textContent = 'Повреждений: ' + S.damages.length;
+  $('#sumDmg').textContent = 'Повреждений: ' + S.damages.length + (paintSet() ? '' : ' · покраска не указана');
   $('#btnNext').hidden = S.step >= STEPS.length - 1;
   $('#btnPrev').hidden = S.step === 0;
   $('#progress').textContent = 'Шаг ' + (S.step + 1) + ' из ' + STEPS.length;
@@ -291,6 +291,13 @@ const renderStep = () => {
     nodes.push(h('details', { class: 'pi-list' }, h('summary', {}, 'Детали крупным списком'),
       h('div', { class: 'pi-stack' }, ...ZONES.map((z) => h('button', { type: 'button', onclick: () => openZone(z.id) }, z.label)))));
     nodes.push(damageList());
+    const pn = h('input', { type: 'text', value: S.paintNote, placeholder: 'например капот, правое крыло', autocomplete: 'off' });
+    pn.addEventListener('input', () => { S.paintNote = pn.value; save(); });
+    nodes.push(h('div', { class: 'pi-panel2 pi-must', id: 'paintBox' },
+      h('h3', {}, 'Покраска автомобиля *'),
+      h('p', { class: 'pi-hint' }, 'Отметьте, крашена машина или нет. Без этой отметки приёмку закончить нельзя.'),
+      h('div', { class: 'pi-chips', id: 'paintChips' }),
+      S.paint === 'yes' ? field('Что красили', pn) : null));
   }
   if (S.step === 2) {
     const mil = h('input', { type: 'text', inputmode: 'numeric', value: S.mileage, placeholder: 'например 164260', autocomplete: 'off' });
@@ -329,6 +336,7 @@ const renderStep = () => {
       h('button', { type: 'button', class: 'pi-primary', disabled: noCar || S.sent, onclick: openSend }, 'В Trello')));
   }
   box.replaceChildren(...nodes.filter(Boolean));
+  if (S.step === 1) chips($('#paintChips'), [['no', 'Не крашена'], ['yes', 'Крашена']], (x) => x[0], (x) => x[1], () => S.paint, (v) => { S.paint = v; save(); renderStep(); renderBar(); });
   if (S.step === 2) {
     chips($('#keysChips'), KEYS, (k) => k, (k) => k, () => S.keys, (v) => { S.keys = v; save(); renderStep(); });
     chips($('#seasonChips'), SEASONS, (s) => s[0], (s) => s[1], () => S.season, (v) => { S.season = v; save(); renderStep(); });
@@ -704,6 +712,7 @@ const buildComment = () => {
   if (S.emp) L.push('Осматривал: ' + S.emp);
   if (S.vin || S.plate) L.push('VIN: ' + (S.vin || '—') + ' · Номер: ' + (S.plate || '—'));
   if (S.mileage) L.push('Пробег: ' + S.mileage + ' км');
+  if (S.paint) L.push('Покраска: ' + paintLine());
   if (S.keys) L.push('Ключи: ' + S.keys);
   if (S.season || S.wear) L.push('Reifen: ' + tireLine());
   L.push('');
@@ -726,7 +735,7 @@ const buildComment = () => {
 };
 const reportBlocks = () => {
   const B = [];
-  const rows = [['Автомобиль', S.card ? S.card.name : '—'], ['VIN', S.vin || '—'], ['Номер', S.plate || '—'], ['Пробег', S.mileage ? S.mileage + ' км' : '—'], ['Ключи', S.keys || '—'], ['Шины', tireLine() || '—']];
+  const rows = [['Автомобиль', S.card ? S.card.name : '—'], ['VIN', S.vin || '—'], ['Номер', S.plate || '—'], ['Пробег', S.mileage ? S.mileage + ' км' : '—'], ['Покраска', paintLine()], ['Ключи', S.keys || '—'], ['Шины', tireLine() || '—']];
   B.push(h('div', { class: 'rb' }, h('div', { class: 'rt' }, 'Приёмка автомобиля'), h('div', { class: 'rs' }, fmtDate() + (S.emp ? ' · ' + S.emp : '')),
     h('table', {}, ...rows.map(([k, v]) => h('tr', {}, h('td', {}, k), h('td', {}, v))))));
   const worst = {};
@@ -801,6 +810,7 @@ const saveBlob = async (blob, filename) => {
   return 'saved';
 };
 const savePdf = async (btn) => {
+  if (needPaint()) return;
   const old = btn.textContent; btn.disabled = true; btn.textContent = '…';
   try {
     const blob = await makePdf();
@@ -829,8 +839,18 @@ const needEmployee = () => {
   if (el) setTimeout(() => el.focus(), 300);
   return true;
 };
+const paintSet = () => S.paint === 'no' || S.paint === 'yes';
+const paintLine = () => (S.paint === 'no' ? 'не крашена' : S.paint === 'yes' ? ('крашена' + ((S.paintNote || '').trim() ? ': ' + S.paintNote.trim() : '')) : '—');
+const needPaint = () => {
+  if (paintSet()) return false;
+  if (S.step !== 1) go(1);
+  status('Отметьте покраску: крашена машина или нет', 6000);
+  setTimeout(() => { const el = $('#paintBox'); if (el) el.scrollIntoView({ block: 'center' }); }, 350);
+  return true;
+};
 const openSend = () => {
   if (needEmployee()) return;
+  if (needPaint()) return;
   if (!S.card) { status('Сначала выберите автомобиль', 4000); go(0); return; }
   panel = 'send'; renderPanel();
 };
@@ -863,7 +883,7 @@ const sendToTrello = async (btn) => {
 
 /* ---------- Новая приёмка ---------- */
 const clearAll = () => {
-  Object.assign(S, { step: 0, emp: '', vin: '', plate: '', card: null, mileage: '', keys: '', season: '', wear: '', checks: {}, td: '', tdChecks: {}, tdNote: '', note: '', damages: [], said: [], sent: false });
+  Object.assign(S, { step: 0, emp: '', vin: '', plate: '', card: null, mileage: '', paint: '', paintNote: '', keys: '', season: '', wear: '', checks: {}, td: '', tdChecks: {}, tdNote: '', note: '', damages: [], said: [], sent: false });
   vinPhoto = null; platePhoto = null; dphotos = []; dictParsed = null; dictText = '';
   store.del(K_DRAFT);
   renderHeader(); renderBar(); renderStep(); renderPanel(); scrollTop();
@@ -918,7 +938,7 @@ const init = () => {
   window.addEventListener('orientationchange', applyCap);
   applySize(); renderHeader(); renderBar(); renderStep(); renderPanel();
   $('#btnNew').addEventListener('click', () => { panel = 'new'; renderPanel(); });
-  $('#btnNext').addEventListener('click', () => go(S.step + 1));
+  $('#btnNext').addEventListener('click', () => { if (S.step === 1 && needPaint()) return; go(S.step + 1); });
   $('#btnPrev').addEventListener('click', () => go(S.step - 1));
 };
 
