@@ -315,6 +315,9 @@ const renderBalance = () => { const el = $('#bal'); if (el) el.textContent = eur
 /* ---------- Окно выбора карточки ---------- */
 const renderPanel = () => {
   const box = $('#panel');
+  const reveal = () => setTimeout(() => {
+    try { box.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch {}
+  }, 30);
   if (panel === 'dict') {
     const ta = h('textarea', { rows: 6, placeholder: 'Например: машина 480, покупатель господин Лотц, телефон +49 170 1234567, цена 15900, аванс 500, резерв до 15.01.2027, работы TÜV и зимние шины, оплачивает продавец' });
     ta.value = dictText;
@@ -331,6 +334,7 @@ const renderPanel = () => {
         mic,
         h('button', { type: 'button', class: 'pi-primary', onclick: applyDict }, 'Разобрать и заполнить')),
       h('button', { type: 'button', onclick: () => { panel = ''; renderPanel(); } }, 'Отмена')));
+    reveal();
     return;
   }
   if (panel !== 'picker') { box.replaceChildren(); return; }
@@ -348,6 +352,7 @@ const renderPanel = () => {
   draw();
   box.replaceChildren(h('div', { class: 'pi-panel' }, h('h3', {}, 'Выбрать автомобиль'), field('Поиск по названию', q), list,
     h('button', { type: 'button', onclick: () => { panel = ''; renderPanel(); } }, 'Отмена')));
+  reveal();
 };
 
 /* ---------- Диктовка ---------- */
