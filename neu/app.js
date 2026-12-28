@@ -176,7 +176,6 @@ const applySize = () => { $('#app').style.fontSize = (S.size / 100) + 'rem'; };
 const renderBar = () => {
   $('#sumCar').textContent = S.card ? S.card.name : 'Авто не выбрано';
   $('#sumDmg').textContent = 'Повреждений: ' + S.damages.length;
-  $('#btnSend').disabled = !S.card || S.sent;
   $('#btnNext').hidden = S.step >= STEPS.length - 1;
   $('#btnPrev').hidden = S.step === 0;
   $('#progress').textContent = 'Шаг ' + (S.step + 1) + ' из ' + STEPS.length;
@@ -322,6 +321,12 @@ const renderStep = () => {
     nodes.push(field('Свободный текст, если нужно', nt));
     nodes.push(h('button', { type: 'button', onclick: () => dictateInto(nt, (v) => { S.note = v; save(); }) }, 'Говорить'));
     nodes.push(h('div', { class: 'pi-acts2' }, langField()));
+    const noCar = !S.card;
+    if (noCar) nodes.push(h('p', { class: 'pi-err' }, 'Сначала выберите автомобиль на первом шаге: без него PDF и запись в Trello не нужны.'));
+    else if (S.sent) nodes.push(h('p', { class: 'pi-hint' }, 'В Trello уже записано.'));
+    nodes.push(h('div', { class: 'pi-acts2' },
+      h('button', { type: 'button', disabled: noCar, onclick: () => { panel = 'pdf'; renderPanel(); } }, 'PDF'),
+      h('button', { type: 'button', class: 'pi-primary', disabled: noCar || S.sent, onclick: openSend }, 'В Trello')));
   }
   box.replaceChildren(...nodes.filter(Boolean));
   if (S.step === 2) {
@@ -869,10 +874,6 @@ const SKELETON = [
   '<p class="pi-message" id="status" role="status" hidden></p>',
   '<div class="pi-bar">',
   '  <div class="pi-sum"><b id="sumCar">Авто не выбрано</b><span id="sumDmg">Повреждений: 0</span></div>',
-  '  <div class="pi-barbtns">',
-  '    <button type="button" id="btnPdf">PDF</button>',
-  '    <button type="button" class="pi-primary" id="btnSend" disabled>В Trello</button>',
-  '  </div>',
   '</div>',
   '<nav class="pi-actions" aria-label="Шаги приёмки">',
   '  <button type="button" class="pi-primary" id="btnNext">Дальше</button>',
@@ -892,8 +893,6 @@ const init = () => {
   window.addEventListener('orientationchange', applyCap);
   applySize(); renderHeader(); renderBar(); renderStep(); renderPanel();
   $('#btnNew').addEventListener('click', () => { panel = 'new'; renderPanel(); });
-  $('#btnPdf').addEventListener('click', () => { panel = 'pdf'; renderPanel(); });
-  $('#btnSend').addEventListener('click', openSend);
   $('#btnNext').addEventListener('click', () => go(S.step + 1));
   $('#btnPrev').addEventListener('click', () => go(S.step - 1));
 };
