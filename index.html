@@ -221,6 +221,13 @@ a.btn { display: inline-grid; place-items: center; text-decoration: none; }
       <div class="legend"><span><i style="background:var(--s0)"></i>лёгкое</span><span><i style="background:var(--s1)"></i>среднее</span><span><i style="background:var(--s2)"></i>сильное</span></div>
     </div>
     <div class="dlist" id="dlist"></div>
+    <div class="group" id="paintBox" style="margin-top:12px;border:2px solid #d9453b;border-radius:10px;padding:10px">
+      <h3 style="color:#8d1f14">Покраска автомобиля *</h3>
+      <p class="hint">Отметьте результат проверки. Без этой отметки отчёт в Trello не отправить.</p>
+      <div class="chip-line" id="paintChips"></div>
+      <label class="field" id="paintNoteField" hidden><span id="paintNoteLabel">Какие детали красили</span>
+        <input type="text" id="paintNote" autocomplete="off" placeholder="например капот, правое крыло"></label>
+    </div>
   </section>
 
   <section class="sec" aria-labelledby="h-state">
@@ -396,7 +403,7 @@ const CHECKLABEL = Object.fromEntries(CHECKS.flatMap(([, a]) => a));
 
 const TDCHECKS = [['td_engine', 'Двигатель работает ровно'], ['td_gear', 'КПП переключается без проблем'], ['td_brakes', 'Тормоза в порядке'], ['td_steer', 'Руль и подвеска без стуков и увода'], ['td_noise', 'Посторонних шумов нет']];
 const TDLABEL = Object.fromEntries(TDCHECKS);
-const S = { said: [], td: { done: '', checks: {}, result: '' }, employee: '', vin: '', plate: '', card: null, mileage: '', keys: '', season: '', wear: '', checks: {}, note: '', damages: [], sent: false };
+const S = { said: [], td: { done: '', checks: {}, result: '' }, employee: '', vin: '', plate: '', card: null, mileage: '', paint: '', paintNote: '', keys: '', season: '', wear: '', checks: {}, note: '', damages: [], sent: false };
 let vinPhoto = null, platePhoto = null;   // {blob, url}
 let cards = null, cardsLoading = null;
 let sample = null, mcp = null, canOCR = false;
@@ -543,10 +550,33 @@ const renderTd = () => {
     return h('div', { class: 'crow' }, h('span', {}, label), h('div', { class: 'yn' }, mk('y', 'Да', 'y'), mk('n', 'Нет', 'n')));
   }));
 };
+const PAINT = [['ok', 'Измерено, отклонений нет'], ['painted', 'Крашена'], ['doubt', 'Есть сомнения']];
+const paintSet = () => S.paint === 'ok' || S.paint === 'painted' || S.paint === 'doubt';
+const paintLine = () => {
+  const n = (S.paintNote || '').trim();
+  if (S.paint === 'ok') return 'измерено толщиномером, отклонений от заводских значений нет';
+  if (S.paint === 'painted') return 'крашена' + (n ? ': ' + n : '');
+  if (S.paint === 'doubt') return 'есть сомнения' + (n ? ': ' + n : '') + ', на проверку продавцу';
+  return '—';
+};
+const renderPaint = () => {
+  chips($('#paintChips'), PAINT, (x) => x[0], (x) => x[1], () => S.paint, (v) => { S.paint = v; renderPaint(); renderBar(); save(); });
+  const need = S.paint === 'painted' || S.paint === 'doubt';
+  $('#paintNoteField').hidden = !need;
+  $('#paintNoteLabel').textContent = S.paint === 'doubt' ? 'Что смущает' : 'Какие детали красили';
+  $('#paintNote').placeholder = S.paint === 'doubt' ? 'например толщина больше на задней двери' : 'например капот, правое крыло';
+  if ($('#paintNote').value !== (S.paintNote || '')) $('#paintNote').value = S.paintNote || '';
+};
+const needPaint = () => {
+  if (paintSet()) return false;
+  toast('Отметьте покраску: замер, крашеные детали или сомнения', 6000);
+  $('#paintBox').scrollIntoView({ block: 'center', behavior: 'smooth' });
+  return true;
+};
 const renderBar = () => {
   $('#sumCar').textContent = S.card ? S.card.name : 'Авто не выбрано';
-  $('#sumDmg').textContent = 'Повреждений: ' + S.damages.length;
-  $('#btnSend').disabled = !S.card;
+  $('#sumDmg').textContent = 'Повреждений: ' + S.damages.length + (paintSet() ? '' : ' · покраска не указана');
+  $('#btnSend').disabled = !S.card || !paintSet();
 };
 const renderCar = () => {
   const box = $('#carArea');
@@ -560,7 +590,7 @@ const renderAll = () => {
   $('#employee').value = S.employee; $('#vin').value = S.vin; $('#plate').value = S.plate;
   $('#mileage').value = S.mileage; $('#note').value = S.note;
   $('#tdResult').value = S.td.result;
-  renderCar(); renderDiagram(); renderDamages(); renderKeys(); renderChecks(); renderTd(); renderBar();
+  renderCar(); renderDiagram(); renderDamages(); renderPaint(); renderKeys(); renderChecks(); renderTd(); renderBar();
 };
 
 /* ---------- Окно снизу ---------- */
@@ -917,6 +947,7 @@ const buildComment = () => {
   if (S.employee) L.push(`Осматривал: ${S.employee}`);
   if (S.vin || S.plate) L.push(`VIN: ${S.vin || '—'} · Номер: ${S.plate || '—'}`);
   if (S.mileage) L.push(`Пробег: ${S.mileage} км`);
+  if (S.paint) L.push(`Покраска: ${paintLine()}`);
   if (S.keys) L.push(`Ключи: ${S.keys}`);
   if (S.season || S.wear) L.push(`Reifen: ${tireLine()}`);
   L.push('');
@@ -939,7 +970,7 @@ const buildComment = () => {
 };
 const reportBlocks = () => {
   const B = [];
-  const rows = [['Автомобиль', S.card ? S.card.name : '—'], ['VIN', S.vin || '—'], ['Номер', S.plate || '—'], ['Пробег', S.mileage ? S.mileage + ' км' : '—'], ['Ключи', S.keys || '—'], ['Шины', tireLine() || '—']];
+  const rows = [['Автомобиль', S.card ? S.card.name : '—'], ['VIN', S.vin || '—'], ['Номер', S.plate || '—'], ['Пробег', S.mileage ? S.mileage + ' км' : '—'], ['Покраска', paintLine()], ['Ключи', S.keys || '—'], ['Шины', tireLine() || '—']];
   B.push(h('div', { class: 'rb' }, h('div', { class: 'rt' }, 'Приёмка автомобиля'), h('div', { class: 'rs' }, fmtDate() + (S.employee ? ' · ' + S.employee : '')),
     h('table', {}, ...rows.map(([k, v]) => h('tr', {}, h('td', {}, k), h('td', {}, v))))));
   const svg = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(diagram(true));
@@ -979,6 +1010,7 @@ const makePdf = async (q) => {
   return pdf.output('blob');
 };
 const savePdf = async (btn) => {
+  if (needPaint()) return;
   const old = btn.textContent; btn.disabled = true; btn.textContent = '…';
   try {
     const blob = await makePdf();
@@ -1021,6 +1053,7 @@ const needEmployee = () => {
 const askSend = () => {
   if (needEmployee()) return;
   if (!S.card) { toast('Сначала выберите автомобиль'); return; }
+  if (needPaint()) return;
   const text = buildComment();
   const errP = h('p', { class: 'err', hidden: true });
   const copyBtn = h('button', { class: 'btn', type: 'button', onclick: () => copyText(text, 'Отчёт скопирован') }, 'Скопировать текст');
@@ -1062,7 +1095,7 @@ const sentView = () => {
   ], [h('div', { class: 'acts' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resetAll(); closeSheet(); } }, 'Новая приёмка'))]);
 };
 const resetAll = () => {
-  Object.assign(S, { said: [], td: { done: '', checks: {}, result: '' }, vin: '', plate: '', card: null, mileage: '', keys: '', season: '', wear: '', checks: {}, note: '', damages: [], sent: false });
+  Object.assign(S, { said: [], td: { done: '', checks: {}, result: '' }, vin: '', plate: '', card: null, mileage: '', paint: '', paintNote: '', keys: '', season: '', wear: '', checks: {}, note: '', damages: [], sent: false });
   vinPhoto = platePhoto = null;
   for (const t of ['#tileVin', '#tilePlate']) { const el = $(t); if (el) { el.classList.remove('has'); el.querySelector('img')?.remove(); } }
   $('#btnRead').disabled = true; $('#ocrErr').hidden = true; $('#banners').replaceChildren();
@@ -1078,6 +1111,7 @@ bind('#note', 'note');
 { const m1 = micBtn($('#tdResult')), m2 = micBtn($('#note')); if (m1) $('#tdMic').append(h('div', { class: 'acts' }, m1, langSel())); if (m2) $('#noteMic').append(h('div', { class: 'acts' }, m2)); }
 $('#employee').addEventListener('input', (e) => { S.employee = e.target.value; if (S.employee.trim()) $('#employeeField').classList.remove('bad'); save(); });
 $('#tdResult').addEventListener('input', (e) => { S.td.result = e.target.value; save(); });
+$('#paintNote').addEventListener('input', (e) => { S.paintNote = e.target.value; save(); });
 $('#employee').addEventListener('change', () => {
   const n = S.employee.trim(); if (!n) return;
   const l = store.get(STAFF) || []; if (!l.includes(n)) { l.unshift(n); store.set(STAFF, l.slice(0, 12)); fillStaff(); }
