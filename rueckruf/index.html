@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rückruf anfordern · Lemax e.K.</title>
+<style>
+  :root { --ink:#1c1a1b; --muted:#5b5558; --line:#a39398; --bg:#f4f1f2; --green:#12452c; --wa:#25D366; }
+  * { box-sizing:border-box; }
+  html { font-size:175%; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif; }
+  main { max-width:34em; margin:0 auto; padding:1em .8em 3em; }
+  h1 { font-size:1.15em; margin:.2em 0 .1em; }
+  .kicker { font-size:.62em; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); margin:0 0 .2em; font-weight:700; }
+  .lead { font-size:.8em; color:var(--muted); margin:.4em 0 1em; }
+  label { display:block; margin:.9em 0 0; font-weight:700; font-size:.85em; }
+  input[type=text], input[type=tel], textarea {
+    display:block; width:100%; margin-top:.35em; padding:.7em .6em; font-size:.95em;
+    border:1px solid var(--line); border-radius:.4em; background:#fff; color:var(--ink);
+  }
+  .chips { display:flex; flex-wrap:wrap; gap:.4em; margin-top:.4em; }
+  .chip { font:inherit; font-size:.8em; padding:.6em .8em; border-radius:.5em; border:1px solid var(--line); background:#fff; color:var(--ink); }
+  .chip[aria-pressed=true] { background:var(--green); border-color:var(--green); color:#fff; font-weight:700; }
+  .note { font-size:.72em; color:var(--muted); margin:1.2em 0 0; line-height:1.45; }
+  .btn { display:block; width:100%; margin:.6em 0 0; padding:.85em 1em; font:inherit; font-size:.9em; font-weight:700; border-radius:.5em; border:2px solid var(--green); background:#fff; color:var(--green); }
+  .btn.wa { background:var(--wa); border-color:var(--wa); color:#08301c; }
+  .err { color:#8d1f14; font-weight:700; font-size:.8em; margin:.6em 0 0; }
+  .ok { background:#e7f6ec; border:2px solid var(--green); border-radius:.5em; padding:.8em; font-size:.82em; margin:1em 0 0; }
+  a { color:var(--green); }
+  .foot { font-size:.72em; color:var(--muted); margin-top:1.4em; line-height:1.5; }
+</style>
+</head>
+<body>
+<main>
+  <p class="kicker">Lemax e.K.</p>
+  <h1>Rückruf anfordern</h1>
+  <p class="lead">Wir rufen Sie zurück – meist innerhalb einer Stunde während der Öffnungszeiten.</p>
+
+  <label for="name">Ihr Name *</label>
+  <input id="name" type="text" autocomplete="name" placeholder="Vor- und Nachname">
+
+  <label for="tel">Ihre Telefonnummer *</label>
+  <input id="tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="z. B. +49 170 1234567">
+
+  <label>Wann sollen wir anrufen? *</label>
+  <div class="chips" id="when"></div>
+  <input id="whenNote" type="text" placeholder="oder genaue Uhrzeit, z. B. 17:30" aria-label="Genaue Uhrzeit">
+
+  <label for="car">Fahrzeug (optional)</label>
+  <input id="car" type="text" placeholder="z. B. Peugeot 5008, Inserat 9455">
+
+  <p class="err" id="err" hidden></p>
+  <button class="btn wa" id="sendWa" type="button">Anfrage per WhatsApp senden</button>
+  <button class="btn" id="sendMail" type="button">Anfrage per E-Mail senden</button>
+
+  <div class="ok" id="ok" hidden></div>
+
+  <p class="note">Ihre Angaben nutzen wir nur für den Rückruf. Wir speichern sie nicht und geben sie nicht weiter. Sie senden die Anfrage selbst – per WhatsApp oder E-Mail; dabei gelten die Bedingungen Ihres Messengers bzw. Ihres E-Mail-Anbieters.</p>
+
+  <p class="foot">Lieber direkt? <a href="tel:+496917309110">+49 69 17309110</a> · <a href="https://wa.me/496917309110">WhatsApp</a><br>Lemax e.K.</p>
+</main>
+<script>
+(() => {
+  'use strict';
+  const WA = 'https://wa.me/496917309110';
+  const MAIL = 'verkauf@lemax.eu';
+  const WHEN = ['vormittags (9–12)', 'nachmittags (12–17)', 'abends (17–19)'];
+  let when = '';
+  const $ = (s) => document.querySelector(s);
+  const err = $('#err'), ok = $('#ok');
+
+  const chipsBox = $('#when');
+  const drawWhen = () => {
+    chipsBox.replaceChildren(...WHEN.map((w) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'chip'; b.textContent = w;
+      b.setAttribute('aria-pressed', String(when === w));
+      b.addEventListener('click', () => { when = (when === w ? '' : w); drawWhen(); });
+      return b;
+    }));
+  };
+  drawWhen();
+
+  const data = () => ({
+    name: $('#name').value.trim(),
+    tel: $('#tel').value.trim(),
+    when: [when, $('#whenNote').value.trim()].filter(Boolean).join(', '),
+    car: $('#car').value.trim()
+  });
+
+  const check = () => {
+    const d = data();
+    if (!d.name) return 'Bitte Ihren Namen angeben.';
+    if (!d.tel || d.tel.replace(/\D/g, '').length < 6) return 'Bitte eine Telefonnummer angeben, unter der wir Sie erreichen.';
+    if (!d.when) return 'Bitte wählen Sie eine Zeit oder schreiben Sie eine Uhrzeit.';
+    return '';
+  };
+
+  const text = () => {
+    const d = data();
+    return [
+      'Rückruf-Anfrage Lemax',
+      'Name: ' + d.name,
+      'Telefon: ' + d.tel,
+      'Wunschzeit: ' + d.when,
+      d.car ? 'Fahrzeug: ' + d.car : null,
+      'Gesendet über die Rückruf-Seite'
+    ].filter(Boolean).join('\n');
+  };
+
+  const fail = () => { err.textContent = check(); err.hidden = !err.textContent; return !!err.textContent; };
+
+  $('#sendWa').addEventListener('click', () => {
+    if (fail()) return;
+    const url = WA + '?text=' + encodeURIComponent(text());
+    ok.textContent = 'WhatsApp wird geöffnet. Bitte dort die Nachricht abschicken – erst dann ist die Anfrage bei uns.';
+    ok.hidden = false;
+    window.location.href = url;
+  });
+
+  $('#sendMail').addEventListener('click', () => {
+    if (fail()) return;
+    const url = 'mailto:' + MAIL + '?subject=' + encodeURIComponent('Rückruf-Anfrage ' + data().name) + '&body=' + encodeURIComponent(text());
+    ok.textContent = 'Das E-Mail-Programm wird geöffnet. Bitte die Nachricht dort abschicken.';
+    ok.hidden = false;
+    window.location.href = url;
+  });
+
+  ['#name', '#tel', '#whenNote'].forEach((s) => $(s).addEventListener('input', () => { if (!err.hidden) fail(); }));
+})();
+</script>
+</body>
+</html>
